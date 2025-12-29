@@ -23,7 +23,7 @@ namespace ProjectB
             string txt = base.MakeInfoCard();
 
             txt += $"Country: {Country ?? "Unknown"}\n" +
-                $"Biography: {Biography ?? "-"}\n";
+                $"Biography: {Biography ?? "-"}";
 
             return txt;
         }

@@ -9,7 +9,7 @@ namespace ProjectB
     public class Worker : Person, IInfo
     {
         public string? Position { get; set; }
-
+        
         double salary = 0;
         public double Salary
         {
@@ -21,6 +21,9 @@ namespace ProjectB
             }
         }
 
+        public static event Action<string>? NotifyGreen;
+        public static event Action<string>? NotifyRed;
+
         public Worker(string name, string surname, string? dateOfBirth = null, double salary = 0) : base(name, surname, dateOfBirth)
         {
             Salary = salary;
@@ -31,8 +34,12 @@ namespace ProjectB
             {
                 book.CheckOutDate = DateTime.Now;
                 book.IsCheckOut = true;
+
+                NotifyGreen?.Invoke("The book was successfully borrowed");
                 return true;
             }
+
+            NotifyRed?.Invoke("Unfortunetly, the book is already taken");
             return false;
         }
 
@@ -42,8 +49,12 @@ namespace ProjectB
             {
                 book.CheckOutDate = null;
                 book.IsCheckOut = false;
+
+                NotifyGreen?.Invoke("The book was successfully returned");
                 return true;
             }
+
+            NotifyRed?.Invoke("The book has already been returned");
             return false;
         }
 
@@ -52,6 +63,8 @@ namespace ProjectB
             if (book != null)
             {
                 library.Books.Add(book);
+
+                NotifyGreen?.Invoke("The book was successfully added");
                 return true;
             }
             return false;
@@ -62,6 +75,7 @@ namespace ProjectB
             if (book != null && library.Books.Contains(book))
             {
                 library.Books.Remove(book);
+
                 return true;
             }
             return false;

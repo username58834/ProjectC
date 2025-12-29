@@ -8,6 +8,8 @@ namespace ProjectB
     internal class Program
     {
         static Library library = new Library("Library");
+        
+        delegate string deleg<T>(T obj);
 
         static bool MoveArrow(ref int arrow, int min, int max)
         {
@@ -23,11 +25,16 @@ namespace ProjectB
             return false;
         }
 
-        static void PrintColorMessage(string text, ConsoleColor color)
+        static void PrintColorMessage(string text, ConsoleColor color = ConsoleColor.Gray, bool writeLine = true, bool wait = false)
         {
             Console.ForegroundColor = color;
-            Console.WriteLine(text);
+            
+            if (writeLine) Console.WriteLine(text);
+            else Console.Write(text);
+
             Console.ResetColor();
+
+            if (wait) Console.ReadKey();
         }
 
         static int EnterIntBetween(int minValue, int maxValue)
@@ -35,8 +42,8 @@ namespace ProjectB
             int result = minValue - 1;
             do
             {
-                Console.WriteLine($"\nEnter a number between {minValue} and {maxValue}:");
-                if(!int.TryParse(Console.ReadLine(), out result))
+                PrintColorMessage($"\nEnter a number between {minValue} and {maxValue}:");
+                if (!int.TryParse(Console.ReadLine(), out result))
                 {
                     PrintColorMessage("Please, enter an integer number", ConsoleColor.DarkRed);
                 }
@@ -54,24 +61,28 @@ namespace ProjectB
             {
                 if (i == arrow)
                 {
-                    Console.ForegroundColor = ConsoleColor.DarkCyan;
-                    Console.Write("->");                    
+                    PrintColorMessage($"->{menu[i]}", ConsoleColor.DarkCyan);
                 }
                 else if(selected != null && i < selected.Length && selected[i])
                 {
-                    Console.ForegroundColor = ConsoleColor.DarkGray;
-                    Console.Write(" +");
+                    PrintColorMessage($" +{menu[i]}", ConsoleColor.DarkGray);
                 }
                 else
                 {
-                    Console.ForegroundColor = ConsoleColor.Gray;
-                    Console.Write("  ");
+                    PrintColorMessage($"  {menu[i]}");
                 }
-
-                Console.WriteLine(menu[i]);
             }
+        }
 
-            Console.ForegroundColor = ConsoleColor.Gray;
+        static void RunMenu(string[] menu, Action[] actions, string? text = null)
+        {
+            int arrow = 0;
+            do
+            {
+                DrawMenu(arrow, menu, addbefore: text);
+            } while (!MoveArrow(ref arrow, 0, menu.Length - 1));
+
+            actions[arrow].Invoke();
         }
 
         static bool[] ChooseMenu(string[] menu, int minitems, int maxitems, bool addBack = false, string? addbefore = null)
@@ -106,6 +117,7 @@ namespace ProjectB
 
             return selected;
         }
+
         static Book AddBookMenu()
         {
             Console.Clear();
@@ -118,12 +130,12 @@ namespace ProjectB
                 "\nAuthor: "
             };
 
-            for (int i = 0; i <= 1; i++) Console.Write(menu[i]);
+            for (int i = 0; i <= 1; i++) PrintColorMessage(menu[i], writeLine: false);
             
             string title = Console.ReadLine();
             menu[1] += title + "\n";
             
-            Console.Write(menu[2]);
+            PrintColorMessage(menu[2], writeLine: false);
 
             string[] allGenres = Enum.GetNames(typeof(Genres));
             bool[] selectedGenres = ChooseMenu(allGenres, 1, allGenres.Length, false, string.Join("", menu.SkipLast(1)));
@@ -147,7 +159,7 @@ namespace ProjectB
 
             for(int i=0;i<selectedAuthors.Length; i++)
             {
-                Console.WriteLine($"i={i}, {allAuthors[i]}, selected = {selectedAuthors[i]}");
+                PrintColorMessage($"i={i}, {allAuthors[i]}, selected = {selectedAuthors[i]}");
             }
 
             int authorIndex = allAuthors
@@ -174,323 +186,202 @@ namespace ProjectB
 
             Book book = new Book(title, genres, author);
 
-            PrintColorMessage("\n\nThe book was successfully added", ConsoleColor.DarkGreen);
-            Console.WriteLine("Press any key to return back");
-
-            Console.ReadKey();
+            PrintColorMessage("Press any key to return back", wait: true);
 
             return book;
         }
 
-        static Book? SelectBook()
+
+        static T? Select<T>(List<T> list, deleg<T> d) where T : class
         {
-            string[] books = library.Books.Select(b => b.Title).ToArray();
-            bool[] selected = ChooseMenu(books, 1, 1, true);
+            string[] objects = list
+                .Select(x => d(x))
+                .ToArray();
 
-            Book? book = library.Books
-                .Where((x, index) => selected[index])
-                .FirstOrDefault();
+            bool[] selected = ChooseMenu(objects, 1, 1, true);
 
-            return book;
+            int objectIndex = Array.FindIndex(selected, x => x);
+
+            if (objectIndex == -1) return null;
+
+            return list[objectIndex];
         }
+
         static void ChooseBookMenu()
         {
-            Book? book = SelectBook();
+            Book? book = Select(library.Books, x => x.Title);
 
             if (book == null) return;
 
             Console.Clear();
-            Console.WriteLine(book.Info());
+            PrintColorMessage(book.Info());
 
-            Console.WriteLine("\nPress any key to return back");
-            Console.ReadKey();
+            PrintColorMessage("\n\nPress any key to return back", wait: true);
         }       
 
         static void BooksMenu()
         {
-            int arrow = 0;
-            string[] menu =
-            {
-                "Choose Book",
-                "Back"
-            };
-
-            do
-            {
-                DrawMenu(arrow, menu);
-            } while (!MoveArrow(ref arrow, 0, menu.Length - 1));
-
-            switch (arrow)
-            {
-                case 0:
-                    ChooseBookMenu();
-                    break;
-                case 1:
-                    break;
-                default:
-                    throw new UnknownCommandException();
-            }
-        }
-
-
-        static Author? SelectAuthor()
-        {
-            string[] authors = library.Authors.Select(x => x.Name + " " + x.Surname + $" (ID: {x.ID})").ToArray();
-            bool[] selected = ChooseMenu(authors, 1, 1, true);
-
-            Author? author = library.Authors
-                .Where((x, index) => selected[index])
-                .FirstOrDefault();
-
-            return author;
+            RunMenu(
+                new string[] {
+                    "Choose Book",
+                    "Back"
+                },
+                new Action[]
+                {
+                    ChooseBookMenu,
+                    () => { }
+                }
+            );
         }
 
         static void ChooseAuthorMenu()
         {
-            Author? author = SelectAuthor();
+            Author? author = Select(library.Authors, x => x.Name + " " + x.Surname + $" (ID: {x.ID})");
 
             if (author == null) return;
 
             Console.Clear();
-            Console.WriteLine(author.MakeInfoCard());
+            PrintColorMessage(author.MakeInfoCard());
 
-            Console.WriteLine("\nPress any key to return back");
-            Console.ReadKey();
+            PrintColorMessage("\n\nPress any key to return back", wait: true);
         }
 
         static void AuthorsMenu()
         {
-            int arrow = 0;
-            string[] menu =
-            {
-                "Choose Author",
-                "Back"
-            };
-
-            do
-            {
-                DrawMenu(arrow, menu);
-            } while (!MoveArrow(ref arrow, 0, menu.Length - 1));
-
-            switch (arrow)
-            {
-                case 0:
-                    ChooseAuthorMenu();
-                    break;
-                case 1:
-                    break;
-                default:
-                    throw new UnknownCommandException();
-            }
+            RunMenu(
+                new string[] {
+                    "Choose Author",
+                    "Back"
+                },
+                new Action[]
+                {
+                    () => ChooseAuthorMenu(),
+                    () => { }
+                }
+            );
         }
+
         static void WorkerMenu(Worker worker)
         {
-            int arrow = 0;
-            string[] menu =
-            {
-                "Add Book",
-                "Remove Book",
-                "Back"
-            };
-
-            do
-            {
-                DrawMenu(arrow, menu);
-            } while (!MoveArrow(ref arrow, 0, menu.Length - 1));
-
-            switch (arrow)
-            {
-                case 0:
-                    worker.AddBook(AddBookMenu(), library);
-                    break;
-                case 1:
-                    Book? book = SelectBook();
-                    if(book != null) worker.RemoveBook(book, library);
-                    break;
-                case 2:
-                    break;
-                default:
-                    throw new UnknownCommandException();
-            }
+            RunMenu(
+                new string[] {
+                    "Add Book",
+                    "Remove Book",
+                    "Back"
+                },
+                new Action[]
+                {
+                    () => worker.AddBook(AddBookMenu(), library),
+                    () =>
+                    {
+                        Book? book = Select(library.Books, x => x.Title);
+                        if(book != null) worker.RemoveBook(book, library);
+                    },
+                    () => { }
+                }
+            );
         }
-
-        static Worker? SelectWorker()
-        {
-            string[] allWorkers = library.Workers.Select(w => w.Name + " " + w.Surname).ToArray();
-            bool[] selectedWorkers = ChooseMenu(allWorkers, 1, 1, true, "Select a worker");
-
-            int workerIndex = allWorkers
-                .Select((x, i) => i)
-                .FirstOrDefault(i => selectedWorkers[i], -1);
-
-            int workerID = -1;
-
-            if (workerIndex != -1)
-                workerID = library.Workers
-
-                   .Select((x, index) => x.ID)
-                   .Skip(workerIndex)
-                   .FirstOrDefault();
-
-            Worker? worker = library.Workers
-                .FirstOrDefault(x => x.ID == workerID, null);
-
-            return worker;
-        }
-
 
         static void MemberMenu(Member member)
         {
-            int arrow = 0;
-            string[] menu =
-            {
-                "Borrow Book",
-                "Return Book",
-                "Leave Review",
-                "Back"
-            };
             Worker? worker;
             Book? book;
 
-            do
-            {
-                DrawMenu(arrow, menu);
-            } while (!MoveArrow(ref arrow, 0, menu.Length - 1));
-
-            switch (arrow)
-            {
-                case 0:
-                    worker = SelectWorker();
-                    book = SelectBook();
-                    if (worker != null && book != null)
+            RunMenu(
+                new string[] {
+                    "Borrow Book",
+                    "Return Book",
+                    "Leave Review",
+                    "Back"
+                },
+                new Action[]
+                {
+                    () =>
                     {
-                        if(member.BorrowBook(book, worker))
+                        worker = Select(library.Workers, x => x.Name + " " + x.Surname);
+                        book = Select(library.Books, x => x.Title);
+                        if (worker != null && book != null)
                         {
-                            PrintColorMessage("\n\nThe book was successfully borrowed", ConsoleColor.DarkGreen);
-                            Console.WriteLine("Press any key to return back");
-
-                            Console.ReadKey();
+                            if(member.BorrowBook(book, worker))
+                            {
+                                PrintColorMessage("\n\nPress any key to return back", wait: true);
+                            }
+                            else
+                            {
+                                PrintColorMessage("\n\nPress any key to return back", wait: true);
+                            }
                         }
-                        else
-                        {
-                            PrintColorMessage("\n\nUnfortunetly, the book is already taken", ConsoleColor.DarkRed);
-                            Console.WriteLine("Press any key to return back");
-
-                            Console.ReadKey();
-                        }
-                    }
-                    break;
-                case 1:
-                    worker = SelectWorker();
-                    book = SelectBook();
-                    if (worker != null && book != null)
+                    },
+                    () =>
                     {
-                        if (member.ReturnBook(book, worker))
+                        worker = Select(library.Workers, x => x.Name + " " + x.Surname);
+                        book = Select(library.Books, x => x.Title);
+                        if (worker != null && book != null)
                         {
-                            PrintColorMessage("\n\nThe book was successfully returned", ConsoleColor.DarkGreen);
-                            Console.WriteLine("Press any key to return back");
-
-                            Console.ReadKey();
+                            if (member.ReturnBook(book, worker))
+                            {
+                                PrintColorMessage("\n\nPress any key to return back", wait: true);
+                            }
+                            else
+                            {
+                                PrintColorMessage("\n\nPress any key to return back", wait: true);
+                            }
                         }
-                        else
-                        {
-                            PrintColorMessage("\n\nThe book has already been returned", ConsoleColor.DarkRed);
-                            Console.WriteLine("Press any key to return back");
-
-                            Console.ReadKey();
-                        }
-                    }
-                    break;
-                case 2:
-                    book = SelectBook();
-                    if(book != null)
+                    },
+                    () =>
                     {
-                        int rating = EnterIntBetween(1, 5);
-                        member.LeaveReview(book, rating);
+                        book = Select(library.Books, x => x.Title);
+                        if(book != null)
+                        {
+                            int rating = EnterIntBetween(1, 5);
+                            member.LeaveReview(book, rating);
 
-                        PrintColorMessage("\n\nThe review was successfully added", ConsoleColor.DarkGreen);
-                        Console.WriteLine("Press any key to return back");
-
-                        Console.ReadKey();
-                    }
-                    break;
-                default:
-                    throw new UnknownCommandException();
-            }
-        }
-
-        static Member? SelectMember()
-        {
-            string[] allMembers = library.Members.Select(w => w.Name + " " + w.Surname).ToArray();
-            bool[] selectedMembers = ChooseMenu(allMembers, 1, 1, true, "Select a member");
-
-            int membersIndex = allMembers
-                .Select((x, i) => i)
-                .FirstOrDefault(i => selectedMembers[i], -1);
-
-            int membersID = -1;
-
-            if (membersIndex != -1)
-                membersID = library.Members
-
-                   .Select((x, index) => x.ID)
-                   .Skip(membersIndex)
-                   .FirstOrDefault();
-
-            Member? member = library.Members
-                .FirstOrDefault(x => x.ID == membersID, null);
-
-            return member;
+                            PrintColorMessage("\n\nThe review was successfully added", ConsoleColor.DarkGreen);
+                            PrintColorMessage("\n\nPress any key to return back", wait: true);
+                        }
+                    },
+                    () => { }
+                }
+            );
         }
 
         static void MainMenu()
-        {            
-            int arrow = 0;
-            string[] menu =
-            {
-                "Books",
-                "Members",
-                "Authors",
-                "Workers",
-                "Exit"
-            };
+        {
+            bool exit = false;
 
-            do
-            {                
-                DrawMenu(arrow, menu);
-            } while (!MoveArrow(ref arrow, 0, menu.Length - 1));
-
-            switch (arrow)
+            while (!exit)
             {
-                case 0:
-                    BooksMenu();
-                    MainMenu();
-                    break;
-                case 1:
-                    Member? member = SelectMember();
-                    if (member != null) MemberMenu(member);
-                    MainMenu();
-                    break;
-                case 2:
-                    AuthorsMenu();
-                    MainMenu();
-                    break;
-                case 3:
-                    Worker? worker = SelectWorker();
-                    if (worker != null) WorkerMenu(worker);
-                    MainMenu();
-                    break;
-                case 4:
-                    break;
-                default:
-                    throw new UnknownCommandException();
+                RunMenu(
+                    new string[] {
+                        "Books",
+                        "Members",
+                        "Authors",
+                        "Workers",
+                        "Exit"
+                    },
+                    new Action[]
+                    {
+                        () => BooksMenu(),
+                        () =>
+                        {
+                            Member? member = Select(library.Members, x => x.Name + " " + x.Surname);
+                            if (member != null) MemberMenu(member);
+                        },
+                        () => AuthorsMenu(),
+                        () =>
+                        {
+                            Worker? worker = Select(library.Workers, x => x.Name + " " + x.Surname);
+                            if (worker != null) WorkerMenu(worker);
+                        },
+                        () => exit = true
+                    }
+                );
             }
         }
 
-        static void Main(string[] args)
-        {
-            Console.OutputEncoding = Encoding.UTF8;
 
+        static void Initialize()
+        {
             library.Books.Add(new Book("Harry Potter", new Genres[] { Genres.Adventure, Genres.Fantasy }));
             library.Books.Add(new Book("Tresure Island", new Genres[] { Genres.Adventure }));
             library.Books.Add(new Book("Sherlock Holmes", new Genres[] { Genres.Adventure, Genres.Detective }));
@@ -503,16 +394,22 @@ namespace ProjectB
 
             library.Members.Add(new Member("Kate", "Smith"));
             library.Members.Add(new Member("Charles", "Smith"));
+        }
+        static void Main(string[] args)
+        {
+            Console.OutputEncoding = Encoding.UTF8;
+            Initialize();
+
+            Worker.NotifyGreen += msg => PrintColorMessage("\n\n" + msg, ConsoleColor.DarkGreen);
+            Worker.NotifyRed += msg => PrintColorMessage("\n\n" + msg, ConsoleColor.DarkRed);
 
             try
             {
                 MainMenu();
             }
-            catch(Exception ex)
+            catch (Exception ex)
             {
-                Console.ForegroundColor = ConsoleColor.DarkRed;
-                Console.WriteLine(ex.Message);
-                Console.ForegroundColor = ConsoleColor.Gray;
+                PrintColorMessage(ex.Message, ConsoleColor.DarkRed);
             }
         }
     }
